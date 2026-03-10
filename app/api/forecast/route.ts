@@ -4,7 +4,9 @@ import { getForecastForPoints } from "@/lib/api/forecast";
 import { ST_BARTHS_POINTS } from "@/lib/config/points";
 import type { ForecastModel, ForecastWindow } from "@/lib/types/forecast";
 
-const ALLOWED_MODELS: ForecastModel[] = ["best", "gfs", "ecmwf"];
+export const revalidate = 300;
+
+const ALLOWED_MODELS: ForecastModel[] = ["best", "gfs", "ecmwf", "icon"];
 const ALLOWED_WINDOWS: ForecastWindow[] = [
   "next6h",
   "today",

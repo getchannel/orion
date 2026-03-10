@@ -1,6 +1,4 @@
-import type { ForecastPoint } from "@/lib/types/common";
-
-export type ForecastModel = "best" | "gfs" | "ecmwf";
+export type ForecastModel = "best" | "gfs" | "ecmwf" | "icon";
 export type ForecastWindow = "next6h" | "today" | "tomorrow" | "regatta" | "7d";
 
 export type AtmosphericHour = {
@@ -8,7 +6,10 @@ export type AtmosphericHour = {
   windSpeedKn: number;
   windDirectionDeg: number;
   windGustKn: number;
+  temperatureF?: number;
+  cloudCoverPct?: number;
   precipitationProbability?: number;
+  precipitationMm?: number;
   showersMm?: number;
   weatherCode?: number;
   cape?: number;
@@ -17,7 +18,13 @@ export type AtmosphericHour = {
 };
 
 export type PointForecast = {
-  point: ForecastPoint;
+  point: {
+    id: string;
+    name: string;
+    latitude: number;
+    longitude: number;
+    kind: string;
+  };
   hours: AtmosphericHour[];
 };
 
@@ -27,32 +34,10 @@ export type ForecastResponse = {
   generatedAt: string;
   points: PointForecast[];
 };
-import type { ForecastPoint } from "@/lib/types/common";
 
-export type ForecastModel = "best" | "gfs" | "ecmwf";
-export type ForecastWindow = "next6h" | "today" | "tomorrow" | "regatta" | "7d";
-
-export type AtmosphericHour = {
-  time: string;
-  windSpeedKn: number;
-  windDirectionDeg: number;
-  windGustKn: number;
-  precipitationProbability?: number;
-  showersMm?: number;
-  weatherCode?: number;
-  cape?: number;
-  visibilityM?: number;
-  pressureMslHpa?: number;
-};
-
-export type PointForecast = {
-  point: ForecastPoint;
+export type ModelOverlay = {
+  model: string;
+  label: string;
+  color: string;
   hours: AtmosphericHour[];
-};
-
-export type ForecastResponse = {
-  model: ForecastModel;
-  window: ForecastWindow;
-  generatedAt: string;
-  points: PointForecast[];
 };

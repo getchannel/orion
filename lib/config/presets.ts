@@ -1,12 +1,22 @@
 import type { ForecastWindow } from "@/lib/types/forecast";
 
-export const TIME_PRESETS: Record<
-  ForecastWindow,
-  { label: string; hours: number; offsetHours?: number }
-> = {
-  next6h: { label: "Next 6h", hours: 6 },
-  today: { label: "Today", hours: 24 },
-  tomorrow: { label: "Tomorrow", hours: 24, offsetHours: 24 },
-  regatta: { label: "Regatta Window", hours: 96 },
-  "7d": { label: "7 Days", hours: 168 },
+export type TimePreset = {
+  label: string;
+  shortLabel: string;
 };
+
+export const TIME_PRESETS: Record<ForecastWindow, TimePreset> = {
+  next6h: { label: "Next 6 hours", shortLabel: "6h" },
+  today: { label: "Today", shortLabel: "Today" },
+  tomorrow: { label: "Tomorrow", shortLabel: "Tmrw" },
+  regatta: { label: "Regatta Window (4 days)", shortLabel: "Regatta" },
+  "7d": { label: "7-Day Outlook", shortLabel: "7d" },
+};
+
+export const FORECAST_WINDOWS: ForecastWindow[] = [
+  "next6h",
+  "today",
+  "tomorrow",
+  "regatta",
+  "7d",
+];
