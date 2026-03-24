@@ -11,9 +11,9 @@ export default async function Home() {
       getForecastForPoints({
         points: ST_BARTHS_POINTS,
         model: "best",
-        window: "today",
+        window: "regatta",
       }),
-      getMarineForPoints(ST_BARTHS_POINTS, "today").catch(() => null),
+      getMarineForPoints(ST_BARTHS_POINTS, "regatta").catch(() => null),
     ]);
 
     return (
@@ -29,7 +29,7 @@ export default async function Home() {
         style={{ background: "var(--bg-gradient)" }}
       >
         <div
-          className="max-w-xl rounded-3xl p-8"
+          className="max-w-xl rounded-2xl p-8"
           style={{
             background: "var(--bg-elevated)",
             border: "1px solid var(--badge-high-border)",

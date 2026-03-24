@@ -1,4 +1,6 @@
 import type { SquallRiskLevel } from "@/lib/scoring/squallRisk";
+import type { ForecastModel } from "@/lib/types/forecast";
+import { SourceBadge } from "./SourceBadge";
 
 export type RaceWindowSummary = {
   avgWindKn: number;
@@ -14,12 +16,13 @@ export type RaceWindowSummary = {
 
 type RaceWindowCardProps = {
   summary: RaceWindowSummary;
+  model?: ForecastModel;
 };
 
-export function RaceWindowCard({ summary }: RaceWindowCardProps) {
+export function RaceWindowCard({ summary, model }: RaceWindowCardProps) {
   return (
     <section
-      className="rounded-3xl p-5"
+      className="rounded-2xl p-5"
       style={{
         background: "var(--bg-elevated)",
         border: "1px solid var(--border-card)",
@@ -40,9 +43,12 @@ export function RaceWindowCard({ summary }: RaceWindowCardProps) {
           >
             {summary.dominantDir} {summary.minWindKn.toFixed(0)}&ndash;{summary.maxWindKn.toFixed(0)} kn
           </h2>
-          <p className="mt-0.5 text-xs" style={{ color: "var(--text-muted)" }}>
-            {summary.windowLabel} &middot; {summary.pointsCovered} points
-          </p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-2">
+            <p className="text-xs" style={{ color: "var(--text-muted)" }}>
+              {summary.windowLabel} &middot; {summary.pointsCovered} points
+            </p>
+            {model && <SourceBadge model={model} />}
+          </div>
         </div>
         <SquallBadge level={summary.squallRisk} />
       </div>
@@ -78,7 +84,7 @@ function SquallBadge({ level }: { level: SquallRiskLevel }) {
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div
-      className="rounded-xl px-3 py-2.5"
+      className="rounded-lg px-3 py-2.5"
       style={{
         background: "var(--bg-inner)",
         border: "1px solid var(--border-inner)",

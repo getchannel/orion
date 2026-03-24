@@ -22,13 +22,16 @@ type ChartRow = {
   dir: number;
 };
 
-export function HireswCard() {
+export function HireswCard({ refreshKey = 0 }: { refreshKey?: number }) {
   const [data, setData] = useState<HireswForecast | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    fetch("/api/hiresw?window=today")
+    setLoading(true);
+    setError(null);
+    const bust = refreshKey ? `&_t=${Date.now()}` : "";
+    fetch(`/api/hiresw?window=today${bust}`)
       .then((r) => r.json())
       .then((d: HireswForecast | { error: string }) => {
         if ("error" in d) {
@@ -42,58 +45,29 @@ export function HireswCard() {
         setError(e.message);
         setLoading(false);
       });
-  }, []);
+  }, [refreshKey]);
 
   return (
     <section
-      className="rounded-3xl p-5 backdrop-blur"
+      className="rounded-2xl p-5 backdrop-blur"
       style={{
         background: "var(--bg-surface)",
         border: "1px solid var(--accent-orange-border)",
         boxShadow: "var(--shadow-card)",
       }}
     >
-      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <div className="flex items-center gap-2">
-            <p
-              className="text-xs font-semibold uppercase tracking-[0.2em]"
-              style={{ color: "var(--accent-orange)" }}
-            >
-              HIRESW ARW 5km &mdash; Caribbean
-            </p>
-            <span
-              className="rounded-full px-2 py-0.5 text-[9px] font-semibold uppercase tracking-wide"
-              style={{
-                background: "var(--accent-orange-fill)",
-                border: "1px solid var(--accent-orange-border)",
-                color: "var(--accent-orange)",
-              }}
-            >
-              Experimental
-            </span>
-          </div>
-          <p className="mt-1 text-sm" style={{ color: "var(--text-body)" }}>
-            WRF-ARW 5km mesoscale &middot; closest Caribbean equivalent to HRRR_CAR
-          </p>
-          {data && (
-            <p className="mt-0.5 text-[11px]" style={{ color: "var(--text-faint)" }}>
-              Run: {data.runTime} &middot; {data.hours.length} hours &middot; {formatDateRange(data.hours.map((h) => h.time))}
-            </p>
-          )}
-        </div>
-        <a
-          href="https://nomads.ncep.noaa.gov/cgi-bin/filter_hirespr.pl"
-          target="_blank"
-          rel="noopener noreferrer"
-          className="shrink-0 rounded-full px-2.5 py-1 text-[10px] transition-colors"
-          style={{
-            border: "1px solid var(--border-card)",
-            color: "var(--text-faint)",
-          }}
+      <div className="mb-4">
+        <p
+          className="text-xs font-semibold uppercase tracking-[0.2em]"
+          style={{ color: "var(--accent-orange)" }}
         >
-          NOMADS source &nearr;
-        </a>
+          HIRESW ARW 5km &mdash; Caribbean
+        </p>
+        {data && (
+          <p className="mt-1 text-[11px]" style={{ color: "var(--text-faint)" }}>
+            {data.runTime} &middot; {data.hours.length}h &middot; {formatDateRange(data.hours.map((h) => h.time))}
+          </p>
+        )}
       </div>
 
       {loading && (
@@ -105,24 +79,21 @@ export function HireswCard() {
             className="inline-block h-3 w-3 animate-spin rounded-full border-2 border-t-transparent"
             style={{ borderColor: "var(--text-muted)", borderTopColor: "transparent" }}
           />
-          Fetching HIRESW GRIB2 from NOMADS&hellip;
+          Loading&hellip;
         </div>
       )}
 
       {!loading && error && (
         <div
-          className="rounded-xl px-4 py-3 text-sm"
+          className="rounded-lg px-4 py-3 text-sm"
           style={{
             background: "var(--badge-high-bg)",
             border: "1px solid var(--badge-high-border)",
             color: "var(--badge-high-text)",
           }}
         >
-          <p className="font-medium">HIRESW unavailable</p>
+          <p className="font-medium">Unavailable</p>
           <p className="mt-1 text-xs" style={{ opacity: 0.8 }}>{error}</p>
-          <p className="mt-1 text-xs" style={{ color: "var(--text-faint)" }}>
-            NOMADS may be temporarily offline or the run is not yet available.
-          </p>
         </div>
       )}
 
@@ -130,13 +101,12 @@ export function HireswCard() {
         <>
           <SummaryStats hours={data.hours} />
           <WindChart hours={data.hours} />
-          <ResearchNotice />
         </>
       )}
 
       {!loading && !error && (!data || data.hours.length === 0) && (
         <p className="text-sm" style={{ color: "var(--text-muted)" }}>
-          No HIRESW data decoded for this window.
+          No data available.
         </p>
       )}
     </section>
@@ -159,11 +129,10 @@ function SummaryStats({ hours }: { hours: HireswHour[] }) {
   const avgDir = ((Math.atan2(y, x) * 180) / Math.PI + 360) % 360;
 
   return (
-    <div className="mb-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+    <div className="mb-4 grid grid-cols-3 gap-2">
       <Stat label="Avg speed" value={`${avgSpeed.toFixed(0)} kn`} />
       <Stat label="Range" value={`${minSpeed.toFixed(0)}\u2013${maxSpeed.toFixed(0)} kn`} />
       <Stat label="Avg dir" value={`${Math.round(avgDir)}\u00b0 ${toCompass16(avgDir)}`} />
-      <Stat label="Resolution" value="5 km" sub="WRF-ARW grid" />
     </div>
   );
 }
@@ -247,28 +216,10 @@ function WindChart({ hours }: { hours: HireswHour[] }) {
   );
 }
 
-function ResearchNotice() {
-  return (
-    <div
-      className="mt-3 rounded-xl px-3 py-2 text-[11px]"
-      style={{
-        background: "var(--accent-orange-fill)",
-        border: "1px solid var(--accent-orange-border)",
-        color: "var(--accent-orange)",
-      }}
-    >
-      <span className="font-medium">Research-grade data.</span>{" "}
-      HIRESW ARW 5km from NOAA NOMADS. 5km WRF-ARW mesoscale model with Caribbean
-      domain &mdash; not HRRR_CAR itself (that model&apos;s GRIB2 is not publicly accessible),
-      but the same physics framework at equivalent resolution.
-    </div>
-  );
-}
-
 function Stat({ label, value, sub }: { label: string; value: string; sub?: string }) {
   return (
     <div
-      className="rounded-xl px-3 py-2"
+      className="rounded-lg px-3 py-2"
       style={{
         background: "var(--bg-inner)",
         border: "1px solid var(--border-inner)",
@@ -307,7 +258,7 @@ function HireswTooltip({
   const dir = payload.find((p) => p.name === "Dir");
   return (
     <div
-      className="rounded-xl px-3 py-2 text-xs shadow-lg backdrop-blur"
+      className="rounded-lg px-3 py-2 text-xs shadow-lg backdrop-blur"
       style={{ background: colors.tooltipBg, border: `1px solid ${colors.tooltipBorder}` }}
     >
       <p className="font-medium" style={{ color: colors.heading }}>{label}</p>

@@ -41,3 +41,12 @@ export type ModelOverlay = {
   color: string;
   hours: AtmosphericHour[];
 };
+
+export type NhcWindBand = {
+  label: string;
+  startTime: string;
+  endTime: string;
+  windMinKn: number;
+  windMaxKn: number;
+  dirStr: string;
+};

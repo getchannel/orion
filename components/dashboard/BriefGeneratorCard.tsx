@@ -32,28 +32,53 @@ export function BriefGeneratorCard({
       month: "short",
       day: "numeric",
     });
+    const utcTime = new Date().toLocaleTimeString("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+      timeZone: "UTC",
+      hour12: false,
+    });
+    const localTime = new Date().toLocaleTimeString("en-US", {
+      hour: "numeric",
+      minute: "2-digit",
+      timeZone: "America/Puerto_Rico",
+    });
     const guidanceLine = ensemble
       ? `${forecast.model.toUpperCase()} primary, ensemble consensus, marine guidance`
       : `${forecast.model.toUpperCase()} primary, marine guidance`;
 
-    lines.push("ST. BARTHS MORNING MARINE BRIEF");
+    lines.push("ST. BARTHS MARINE BRIEF");
     lines.push(dateLabel);
+    lines.push(`Local ${localTime} (America/Puerto_Rico) / ${utcTime} UTC`);
     lines.push(`Window: ${TIME_PRESETS[forecast.window].label}`);
     lines.push(`Guidance: ${guidanceLine}`);
     lines.push("");
-    lines.push("SYNOPSIS");
-    lines.push(briefing.overview);
+    lines.push("SYNOPTIC / PRESSURE");
+    lines.push(briefing.synopticPattern);
     lines.push("");
-    if (briefing.keyShifts.length > 0) {
-      lines.push("WIND TREND");
-      briefing.keyShifts.forEach((s) => lines.push(`- ${s}`));
-      lines.push("");
+    lines.push("GRADIENT WIND (OFFSHORE SECTORS)");
+    lines.push(briefing.gradientWind);
+    lines.push("");
+    lines.push("WIND SUMMARY");
+    lines.push(briefing.overview);
+    lines.push(briefing.twsRangeLine);
+    lines.push("");
+    lines.push("CONDITIONS");
+    lines.push(briefing.conditionsLine);
+    lines.push("");
+    lines.push("WIND TREND");
+    briefing.keyShifts.forEach((s) => lines.push(`- ${s}`));
+    lines.push("");
+    lines.push("GEOGRAPHIC / LOCAL EFFECTS");
+    if (briefing.geographicFacts.length > 0) {
+      briefing.geographicFacts.forEach((g, i) => lines.push(`${i + 1}. ${g}`));
+    } else {
+      lines.push("(No geographic notes.)");
     }
-    if (briefing.riskFlags.length > 0) {
-      lines.push("HAZARDS");
-      briefing.riskFlags.forEach((f) => lines.push(`- ${f}`));
-      lines.push("");
-    }
+    lines.push("");
+    lines.push("HAZARDS");
+    briefing.riskFlags.forEach((f) => lines.push(`- ${f}`));
+    lines.push("");
     lines.push("SEAS");
     lines.push(briefing.seaState);
     lines.push("");
@@ -79,9 +104,21 @@ export function BriefGeneratorCard({
     }
   }, [plainText]);
 
+  const keyFacts = useMemo(
+    () => [
+      briefing.overview,
+      ...briefing.keyShifts.slice(0, 2),
+      ...briefing.geographicFacts.slice(0, 2),
+      briefing.conditionsLine,
+      briefing.confidence,
+      briefing.twsRangeLine,
+    ],
+    [briefing],
+  );
+
   return (
     <section
-      className="rounded-3xl p-6 backdrop-blur"
+      className="rounded-2xl p-6 backdrop-blur"
       style={{
         background: "var(--bg-surface)",
         border: "1px solid var(--border-card)",
@@ -94,10 +131,11 @@ export function BriefGeneratorCard({
             className="text-xs font-semibold uppercase tracking-[0.2em]"
             style={{ color: "var(--accent)" }}
           >
-            Morning Marine Brief
+            Marine Brief
           </p>
           <p className="mt-1 text-sm" style={{ color: "var(--text-muted)" }}>
-            Clean copy built from primary guidance, ensemble agreement, and marine state.
+            Structured brief: synoptic, gradient wind, conditions, key facts, seas,
+            and ensemble confidence.
           </p>
         </div>
         <button
@@ -114,10 +152,14 @@ export function BriefGeneratorCard({
       </div>
 
       <div className="mt-5 space-y-4 text-sm leading-6">
-        <BriefSection title="Synopsis" body={briefing.overview} />
+        <BriefSection title="Synoptic / pressure" body={briefing.synopticPattern} />
+        <BriefSection title="Gradient wind (offshore)" body={briefing.gradientWind} />
+        <BriefSection title="Wind summary" body={briefing.overview} />
+        <BriefSection title="TWS envelope" body={briefing.twsRangeLine} />
+        <BriefSection title="Conditions" body={briefing.conditionsLine} />
 
         {briefing.keyShifts.length > 0 && (
-          <BriefSection title="Wind Trend">
+          <BriefSection title="Wind trend">
             <ul
               className="list-inside list-disc space-y-1"
               style={{ color: "var(--text-body)" }}
@@ -128,6 +170,30 @@ export function BriefGeneratorCard({
             </ul>
           </BriefSection>
         )}
+
+        {briefing.geographicFacts.length > 0 && (
+          <BriefSection title="Geographic / local effects">
+            <ol
+              className="list-inside list-decimal space-y-1"
+              style={{ color: "var(--text-body)" }}
+            >
+              {briefing.geographicFacts.map((g, i) => (
+                <li key={i}>{g}</li>
+              ))}
+            </ol>
+          </BriefSection>
+        )}
+
+        <BriefSection title="Key facts (quick scan)">
+          <ol
+            className="list-inside list-decimal space-y-1"
+            style={{ color: "var(--text-body)" }}
+          >
+            {keyFacts.map((line, i) => (
+              <li key={i}>{line}</li>
+            ))}
+          </ol>
+        </BriefSection>
 
         {briefing.riskFlags.length > 0 && (
           <BriefSection title="Hazards">

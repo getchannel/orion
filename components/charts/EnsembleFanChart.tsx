@@ -14,6 +14,7 @@ import {
 import { toCompass16 } from "@/lib/utils/wind";
 import { useChartColors } from "@/lib/hooks/useChartColors";
 import { chartLabel, spansMultipleDays, formatTimestamp } from "@/lib/utils/time";
+import { SourceBadge } from "@/components/dashboard/SourceBadge";
 
 type ModelComparisonHour = {
   time: string;
@@ -51,14 +52,17 @@ const MODEL_LABELS: Record<string, string> = {
   icon: "ICON",
 };
 
-export function EnsembleFanChart() {
+export function EnsembleFanChart({ refreshKey = 0 }: { refreshKey?: number }) {
   const [data, setData] = useState<EnsembleComparisonResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const cc = useChartColors();
 
   useEffect(() => {
-    fetch("/api/model-comparison")
+    setLoading(true);
+    setError(null);
+    const bust = refreshKey ? `?_t=${Date.now()}` : "";
+    fetch(`/api/model-comparison${bust}`)
       .then((r) =>
         r.ok ? r.json() : Promise.reject(new Error(`HTTP ${r.status}`)),
       )
@@ -70,7 +74,7 @@ export function EnsembleFanChart() {
         setError(e.message);
         setLoading(false);
       });
-  }, []);
+  }, [refreshKey]);
 
   const cardStyle = {
     background: "var(--bg-surface)",
@@ -80,7 +84,7 @@ export function EnsembleFanChart() {
 
   if (loading) {
     return (
-      <section className="rounded-3xl p-5 backdrop-blur" style={cardStyle}>
+      <section className="rounded-2xl p-5 backdrop-blur" style={cardStyle}>
         <p
           className="text-xs font-semibold uppercase tracking-[0.2em]"
           style={{ color: "var(--accent-violet)" }}
@@ -103,7 +107,7 @@ export function EnsembleFanChart() {
 
   if (error || !data || data.hours.length === 0) {
     return (
-      <section className="rounded-3xl p-5 backdrop-blur" style={cardStyle}>
+      <section className="rounded-2xl p-5 backdrop-blur" style={cardStyle}>
         <p
           className="text-xs font-semibold uppercase tracking-[0.2em]"
           style={{ color: "var(--accent-violet)" }}
@@ -154,7 +158,7 @@ export function EnsembleFanChart() {
   const tickInterval = rows.length > 36 ? 5 : 2;
 
   return (
-    <section className="rounded-3xl p-5 backdrop-blur" style={cardStyle}>
+    <section className="rounded-2xl p-5 backdrop-blur" style={cardStyle}>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <p
@@ -166,9 +170,12 @@ export function EnsembleFanChart() {
           <p className="mt-1 text-sm" style={{ color: "var(--text-body)" }}>
             Gustavia &middot; agreement = forecast confidence
           </p>
-          <p className="mt-0.5 text-[11px]" style={{ color: "var(--text-faint)" }}>
-            {formatTimestamp(data.generatedAt)}
-          </p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-2">
+            <p className="text-[11px]" style={{ color: "var(--text-faint)" }}>
+              {formatTimestamp(data.generatedAt)}
+            </p>
+            <SourceBadge label="Open-Meteo Multi-Model" />
+          </div>
         </div>
         <div className="flex items-center gap-3 text-xs">
           <span style={{ color: "var(--text-faint)" }}>Max model spread</span>
@@ -259,7 +266,7 @@ function EnsembleTooltip({
   if (!active || !payload?.length) return null;
   return (
     <div
-      className="rounded-xl px-3 py-2 text-xs shadow-lg backdrop-blur"
+      className="rounded-lg px-3 py-2 text-xs shadow-lg backdrop-blur"
       style={{
         background: colors.tooltipBg,
         border: `1px solid ${colors.tooltipBorder}`,

@@ -1,6 +1,7 @@
 import type { MarineResponse } from "@/lib/types/marine";
 import { toCompass8 } from "@/lib/utils/wind";
 import { formatAge, formatDateRange } from "@/lib/utils/time";
+import { SourceBadge } from "./SourceBadge";
 
 type MarineStateCardProps = {
   marine: MarineResponse | null;
@@ -10,7 +11,7 @@ export function MarineStateCard({ marine }: MarineStateCardProps) {
   if (!marine || marine.points.length === 0) {
     return (
       <section
-        className="rounded-3xl p-6 backdrop-blur"
+        className="rounded-2xl p-6 backdrop-blur"
         style={{
           background: "var(--bg-surface)",
           border: "1px solid var(--border-card)",
@@ -34,7 +35,7 @@ export function MarineStateCard({ marine }: MarineStateCardProps) {
   if (allHours.length === 0) {
     return (
       <section
-        className="rounded-3xl p-6 backdrop-blur"
+        className="rounded-2xl p-6 backdrop-blur"
         style={{
           background: "var(--bg-surface)",
           border: "1px solid var(--border-card)",
@@ -79,7 +80,7 @@ export function MarineStateCard({ marine }: MarineStateCardProps) {
 
   return (
     <section
-      className="rounded-3xl p-6 backdrop-blur"
+      className="rounded-2xl p-6 backdrop-blur"
       style={{
         background: "var(--bg-surface)",
         border: "1px solid var(--border-card)",
@@ -100,9 +101,12 @@ export function MarineStateCard({ marine }: MarineStateCardProps) {
           >
             {avgWave.toFixed(1)}m avg / {maxWave.toFixed(1)}m peak combined
           </h3>
-          <p className="mt-0.5 text-[11px]" style={{ color: "var(--text-faint)" }}>
-            {formatDateRange(allHours.map((h) => h.time))} &middot; {formatAge(marine.generatedAt)}
-          </p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-2">
+            <p className="text-[11px]" style={{ color: "var(--text-faint)" }}>
+              {formatDateRange(allHours.map((h) => h.time))} &middot; {formatAge(marine.generatedAt)}
+            </p>
+            <SourceBadge label="Open-Meteo Marine" />
+          </div>
         </div>
         <span
           className="rounded-full px-3 py-1 text-xs font-semibold uppercase tracking-[0.16em]"
@@ -138,7 +142,7 @@ export function MarineStateCard({ marine }: MarineStateCardProps) {
             {pointSummaries.slice(0, 4).map((ps) => (
               <div
                 key={ps.name}
-                className="flex items-baseline justify-between rounded-xl px-3 py-2 text-sm"
+                className="flex items-baseline justify-between rounded-lg px-3 py-2 text-sm"
                 style={{
                   background: "var(--bg-inner)",
                   border: "1px solid var(--border-inner)",
@@ -163,7 +167,7 @@ export function MarineStateCard({ marine }: MarineStateCardProps) {
 function Metric({ label, value }: { label: string; value: string }) {
   return (
     <div
-      className="rounded-2xl p-3"
+      className="rounded-xl p-3"
       style={{
         background: "var(--bg-inner)",
         border: "1px solid var(--border-inner)",

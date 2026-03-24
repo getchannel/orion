@@ -4,24 +4,27 @@ import { useState, useEffect } from "react";
 import type { TidalResponse, TideExtreme, TidalObservation } from "@/lib/types/tidal";
 import { toCompass16 } from "@/lib/utils/wind";
 import { formatAge, formatShortDate } from "@/lib/utils/time";
+import { SourceBadge } from "./SourceBadge";
 
-export function TidalCard() {
+export function TidalCard({ refreshKey = 0 }: { refreshKey?: number }) {
   const [data, setData] = useState<TidalResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    fetch("/api/tidal")
+    setLoading(true);
+    const bust = refreshKey ? `?_t=${Date.now()}` : "";
+    fetch(`/api/tidal${bust}`)
       .then((r) => (r.ok ? r.json() : null))
       .then((d: TidalResponse | null) => {
         setData(d);
         setLoading(false);
       })
       .catch(() => setLoading(false));
-  }, []);
+  }, [refreshKey]);
 
   return (
     <section
-      className="rounded-3xl p-5 backdrop-blur"
+      className="rounded-2xl p-5 backdrop-blur"
       style={{
         background: "var(--bg-surface)",
         border: "1px solid var(--border-card)",
@@ -35,11 +38,14 @@ export function TidalCard() {
         >
           Tides &mdash; Gustavia
         </p>
-        {data && (
-          <span className="text-[10px]" style={{ color: "var(--text-faint)" }}>
-            {formatAge(data.generatedAt)}
-          </span>
-        )}
+        <div className="flex items-center gap-2">
+          <SourceBadge label="NOAA CO-OPS" />
+          {data && (
+            <span className="text-[10px]" style={{ color: "var(--text-faint)" }}>
+              {formatAge(data.generatedAt)}
+            </span>
+          )}
+        </div>
       </div>
 
       {loading && (
@@ -96,7 +102,7 @@ function TideExtremeCard({ extreme }: { extreme: TideExtreme }) {
   const dateStr = formatShortDate(extreme.time);
   return (
     <div
-      className="rounded-2xl px-3 py-2.5"
+      className="rounded-xl px-3 py-2.5"
       style={{
         background: isHigh ? "var(--accent-blue-fill)" : "var(--bg-inner)",
         border: isHigh
@@ -177,7 +183,7 @@ function ObsTable({ obs }: { obs: TidalObservation[] }) {
       {obs.map((o, i) => (
         <div
           key={i}
-          className="flex flex-wrap items-center gap-x-4 gap-y-0.5 rounded-xl px-3 py-1.5 text-xs"
+          className="flex flex-wrap items-center gap-x-4 gap-y-0.5 rounded-lg px-3 py-1.5 text-xs"
           style={{
             background: "var(--bg-inner)",
             border: "1px solid var(--border-inner)",

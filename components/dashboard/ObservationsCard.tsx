@@ -3,19 +3,22 @@
 import { useState, useEffect } from "react";
 import type { ObservationsResponse, WindObservation } from "@/lib/types/tidal";
 import { toCompass16 } from "@/lib/utils/wind";
+import { SourceBadge } from "./SourceBadge";
 
 type ObservationsCardProps = {
   modelWindKn?: number;
   modelWindDir?: number;
+  refreshKey?: number;
 };
 
-export function ObservationsCard({ modelWindKn, modelWindDir }: ObservationsCardProps) {
+export function ObservationsCard({ modelWindKn, modelWindDir, refreshKey = 0 }: ObservationsCardProps) {
   const [data, setData] = useState<ObservationsResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     function load() {
-      fetch("/api/observations")
+      const bust = refreshKey ? `?_t=${Date.now()}` : "";
+      fetch(`/api/observations${bust}`)
         .then((r) => (r.ok ? r.json() : null))
         .then((d: ObservationsResponse | null) => {
           setData(d);
@@ -24,14 +27,15 @@ export function ObservationsCard({ modelWindKn, modelWindDir }: ObservationsCard
         .catch(() => setLoading(false));
     }
 
+    setLoading(true);
     load();
     const interval = setInterval(load, 5 * 60 * 1000);
     return () => clearInterval(interval);
-  }, []);
+  }, [refreshKey]);
 
   return (
     <section
-      className="rounded-3xl p-5 backdrop-blur"
+      className="rounded-2xl p-5 backdrop-blur"
       style={{
         background: "var(--bg-surface)",
         border: "1px solid var(--border-card)",
@@ -45,12 +49,15 @@ export function ObservationsCard({ modelWindKn, modelWindDir }: ObservationsCard
         >
           Live Observations
         </p>
-        <span
-          className="rounded-full px-2 py-0.5 text-[10px]"
-          style={{ border: "1px solid var(--border-subtle)", color: "var(--text-faint)" }}
-        >
-          {loading ? "loading\u2026" : data ? formatAge(data.generatedAt) : "unavailable"}
-        </span>
+        <div className="flex items-center gap-2">
+          <SourceBadge label="NDBC / TFFJ METAR / CO-OPS" />
+          <span
+            className="rounded-full px-2 py-0.5 text-[10px]"
+            style={{ border: "1px solid var(--border-subtle)", color: "var(--text-faint)" }}
+          >
+            {loading ? "loading\u2026" : data ? formatAge(data.generatedAt) : "unavailable"}
+          </span>
+        </div>
       </div>
 
       {loading && (
@@ -113,7 +120,7 @@ function StationCard({
 
   return (
     <div
-      className="rounded-2xl p-3"
+      className="rounded-xl p-3"
       style={{
         background: "var(--bg-inner)",
         border: "1px solid var(--border-inner)",

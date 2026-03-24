@@ -14,6 +14,7 @@ import type { EnsembleHour } from "@/lib/types/ensemble";
 import { useTheme } from "@/components/ThemeProvider";
 import { useChartColors } from "@/lib/hooks/useChartColors";
 import { chartLabel, spansMultipleDays, formatDateRange, formatAge } from "@/lib/utils/time";
+import { SourceBadge } from "@/components/dashboard/SourceBadge";
 
 type EnsembleSpreadChartProps = {
   hours: EnsembleHour[];
@@ -43,7 +44,7 @@ export function EnsembleSpreadChart({ hours, generatedAt }: EnsembleSpreadChartP
   if (hours.length === 0) {
     return (
       <div
-        className="flex h-48 items-center justify-center rounded-3xl text-sm"
+        className="flex h-48 items-center justify-center rounded-2xl text-sm"
         style={{ ...cardStyle, color: "var(--text-muted)" }}
       >
         No ensemble data in this window.
@@ -76,7 +77,7 @@ export function EnsembleSpreadChart({ hours, generatedAt }: EnsembleSpreadChartP
   const legendLine = dark ? "bg-cyan-400" : "bg-cyan-600";
 
   return (
-    <section className="rounded-3xl p-5 backdrop-blur" style={cardStyle}>
+    <section className="rounded-2xl p-5 backdrop-blur" style={cardStyle}>
       <div className="mb-4 flex items-baseline justify-between gap-4">
         <div>
           <p
@@ -88,21 +89,24 @@ export function EnsembleSpreadChart({ hours, generatedAt }: EnsembleSpreadChartP
           <p className="mt-1 text-sm" style={{ color: "var(--text-body)" }}>
             GFS 31-member spread at Gustavia
           </p>
-          <p className="mt-0.5 text-[11px]" style={{ color: "var(--text-faint)" }}>
-            {dateRange}{generatedAt ? ` · ${formatAge(generatedAt)}` : ""}
-          </p>
+          <div className="mt-0.5 flex flex-wrap items-center gap-2">
+            <p className="text-[11px]" style={{ color: "var(--text-faint)" }}>
+              {dateRange}{generatedAt ? ` · ${formatAge(generatedAt)}` : ""}
+            </p>
+            <SourceBadge label="Open-Meteo GFS Ensemble" />
+          </div>
         </div>
         <div className="flex gap-4 text-xs" style={{ color: "var(--text-muted)" }}>
           <span className="flex items-center gap-1.5">
-            <span className={`inline-block h-2 w-4 rounded ${legendOuter}`} />
+            <span className={`inline-block h-2 w-4 rounded-sm ${legendOuter}`} />
             P10&ndash;P90
           </span>
           <span className="flex items-center gap-1.5">
-            <span className={`inline-block h-2 w-4 rounded ${legendInner}`} />
+            <span className={`inline-block h-2 w-4 rounded-sm ${legendInner}`} />
             P25&ndash;P75
           </span>
           <span className="flex items-center gap-1.5">
-            <span className={`inline-block h-0.5 w-4 rounded ${legendLine}`} />
+            <span className={`inline-block h-0.5 w-4 rounded-sm ${legendLine}`} />
             Median
           </span>
         </div>
@@ -181,7 +185,7 @@ function SpreadTooltip({
   const row = payload[0].payload;
   return (
     <div
-      className="rounded-xl px-3 py-2 text-xs shadow-lg backdrop-blur"
+      className="rounded-lg px-3 py-2 text-xs shadow-lg backdrop-blur"
       style={{
         background: colors.tooltipBg,
         border: `1px solid ${colors.tooltipBorder}`,

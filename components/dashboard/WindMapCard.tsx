@@ -442,7 +442,7 @@ export function WindMapCard({ window, forecastPoints }: WindMapCardProps) {
 
   return (
     <div
-      className="overflow-hidden rounded-2xl"
+      className="overflow-hidden rounded-xl"
       style={{
         background: "var(--bg-surface)",
         border: "1px solid var(--border-subtle)",
@@ -670,11 +670,11 @@ export function WindMapCard({ window, forecastPoints }: WindMapCardProps) {
               className="flex shrink-0 gap-1 text-[10px]"
               style={{ color: "var(--text-faint)" }}
             >
-              <span>{snapshots[0] ? format(parseISO(snapshots[0].time), "HH:mm") : ""}</span>
+              <span>{snapshots[0] ? format(parseISO(snapshots[0].time), "EEE d · HH:mm") : ""}</span>
               <span>–</span>
               <span>
                 {snapshots[snapshots.length - 1]
-                  ? format(parseISO(snapshots[snapshots.length - 1].time), "HH:mm")
+                  ? format(parseISO(snapshots[snapshots.length - 1].time), "EEE d · HH:mm")
                   : ""}
               </span>
             </div>

@@ -3,6 +3,13 @@
 import { useState, useEffect, useCallback, useMemo } from "react";
 import dynamic from "next/dynamic";
 import { RaceWindowCard, type RaceWindowSummary } from "./RaceWindowCard";
+import {
+  ConditionsSummaryCard,
+  ConditionsWarningBanner,
+} from "./ConditionsSummaryCard";
+import { RaceTableCard } from "./RaceTableCard";
+import { OutlookCard } from "./OutlookCard";
+import { SatelliteCard } from "./SatelliteCard";
 import { WindTimelineChart } from "../charts/WindTimelineChart";
 import { WindShiftChart } from "../charts/WindShiftChart";
 import { EnsembleFanChart } from "../charts/EnsembleFanChart";
@@ -11,8 +18,10 @@ import { MarineStateCard } from "./MarineStateCard";
 import { BriefGeneratorCard } from "./BriefGeneratorCard";
 import { ObservationsCard } from "./ObservationsCard";
 import { TidalCard } from "./TidalCard";
-import { HireswCard } from "./HireswCard";
+
+import { SurfaceAnalysisCard } from "./SurfaceAnalysisCard";
 import { ConfidenceBadge } from "./ConfidenceBadge";
+import { SourceBadge } from "./SourceBadge";
 
 const WindMapCard = dynamic(
   () => import("./WindMapCard").then((m) => ({ default: m.WindMapCard })),
@@ -22,15 +31,19 @@ const WindMapCard = dynamic(
 import { ThemeToggle } from "../ThemeToggle";
 import { TIME_PRESETS, FORECAST_WINDOWS } from "@/lib/config/presets";
 import { scoreSquallRisk } from "@/lib/scoring/squallRisk";
+import { buildConditionsSummary } from "@/lib/transforms/conditionsTransform";
 import { toCompass16, circularMeanDeg } from "@/lib/utils/wind";
 import type {
   ForecastModel,
   ForecastResponse,
   ForecastWindow,
   ModelOverlay,
+  NhcWindBand,
 } from "@/lib/types/forecast";
 import type { MarineResponse } from "@/lib/types/marine";
 import type { EnsembleResponse } from "@/lib/types/ensemble";
+import type { OffshoreZoneForecast } from "@/lib/api/nhcOffshore";
+import type { HireswForecast } from "@/lib/api/hiresw";
 
 type DashboardShellProps = {
   initialForecast: ForecastResponse;
@@ -47,12 +60,14 @@ const MODEL_OVERLAY_COLORS: Record<string, string> = {
   gfs: "#fb923c",
   ecmwf: "#a78bfa",
   icon: "#4ade80",
+  hiresw: "#f97316",
 };
 
 const MODEL_OVERLAY_LABELS: Record<string, string> = {
   gfs: "GFS",
   ecmwf: "ECMWF",
   icon: "ICON",
+  hiresw: "HIRESW 5km",
 };
 
 export function DashboardShell({ initialForecast, initialMarine }: DashboardShellProps) {
@@ -65,23 +80,32 @@ export function DashboardShell({ initialForecast, initialMarine }: DashboardShel
   );
   const [loading, setLoading] = useState(false);
   const [windChartTab, setWindChartTab] = useState<"speed" | "direction">("speed");
-  const [showAllModels, setShowAllModels] = useState(false);
+  const [showAllModels, setShowAllModels] = useState(true);
   const [allModelForecasts, setAllModelForecasts] = useState<Record<string, ForecastResponse>>({});
+  const [hireswForecast, setHireswForecast] = useState<HireswForecast | null>(null);
+  const [showNhcOffshore, setShowNhcOffshore] = useState(true);
+  const [nhcOffshore, setNhcOffshore] = useState<OffshoreZoneForecast | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ensemble, setEnsemble] = useState<EnsembleResponse | null>(null);
-  const refetch = useCallback(async (m: ForecastModel, w: ForecastWindow) => {
+  const [refreshKey, setRefreshKey] = useState(0);
+
+  const refetch = useCallback(async (m: ForecastModel, w: ForecastWindow, bustCache = false) => {
     setLoading(true);
     setError(null);
+    const headers: HeadersInit = bustCache
+      ? { "Cache-Control": "no-cache", Pragma: "no-cache" }
+      : {};
+    const bust = bustCache ? `&_t=${Date.now()}` : "";
     try {
       const [fRes, mRes, eRes] = await Promise.all([
-        fetch(`/api/forecast?model=${m}&window=${w}`).then(async (r) => {
+        fetch(`/api/forecast?model=${m}&window=${w}${bust}`, { headers }).then(async (r) => {
           if (!r.ok) throw new Error(`Forecast: ${r.status}`);
           return r.json();
         }),
-        fetch(`/api/marine?window=${w}`)
+        fetch(`/api/marine?window=${w}${bust}`, { headers })
           .then(async (r) => (r.ok ? r.json() : null))
           .catch(() => null),
-        fetch(`/api/ensemble?window=${w}`)
+        fetch(`/api/ensemble?window=${w}${bust}`, { headers })
           .then(async (r) => (r.ok ? r.json() : null))
           .catch(() => null),
       ]);
@@ -99,6 +123,18 @@ export function DashboardShell({ initialForecast, initialMarine }: DashboardShel
     }
   }, []);
 
+  const refreshAll = useCallback(() => {
+    setRefreshKey((k) => k + 1);
+    refetch(model, window, true);
+    const bust = `_t=${Date.now()}`;
+    fetch(`/api/offshore-forecast?${bust}`, {
+      headers: { "Cache-Control": "no-cache", Pragma: "no-cache" },
+    })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: OffshoreZoneForecast | null) => setNhcOffshore(d))
+      .catch(() => null);
+  }, [refetch, model, window]);
+
   useEffect(() => {
     fetch(`/api/ensemble?window=${window}`)
       .then((r) => (r.ok ? r.json() : null))
@@ -106,6 +142,14 @@ export function DashboardShell({ initialForecast, initialMarine }: DashboardShel
       .catch(() => null);
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    if (!showNhcOffshore) return;
+    fetch("/api/offshore-forecast")
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: OffshoreZoneForecast | null) => setNhcOffshore(d))
+      .catch(() => null);
+  }, [showNhcOffshore]);
 
   useEffect(() => {
     if (model !== initialForecast.model || window !== initialForecast.window) {
@@ -116,10 +160,11 @@ export function DashboardShell({ initialForecast, initialMarine }: DashboardShel
 
   useEffect(() => {
     if (!showAllModels) return;
+    const bust = refreshKey ? `&_t=${Date.now()}` : "";
     const models = ["gfs", "ecmwf", "icon"] as const;
     Promise.all(
       models.map((m) =>
-        fetch(`/api/forecast?model=${m}&window=${window}`)
+        fetch(`/api/forecast?model=${m}&window=${window}${bust}`)
           .then((r) => (r.ok ? r.json() : null))
           .catch(() => null),
       ),
@@ -130,9 +175,21 @@ export function DashboardShell({ initialForecast, initialMarine }: DashboardShel
       });
       setAllModelForecasts(map);
     });
-  }, [showAllModels, window]);
+
+    fetch(`/api/hiresw?window=${window}${bust}`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: HireswForecast | { error: string } | null) => {
+        if (d && !("error" in d)) setHireswForecast(d);
+        else setHireswForecast(null);
+      })
+      .catch(() => setHireswForecast(null));
+  }, [showAllModels, window, refreshKey]);
 
   const summary = useMemo(() => buildSummary(forecast, window), [forecast, window]);
+  const conditions = useMemo(
+    () => buildConditionsSummary(forecast, marine),
+    [forecast, marine],
+  );
   const selectedPoint =
     forecast.points.find((p) => p.point.id === selectedPointId) ?? forecast.points[0];
 
@@ -158,8 +215,45 @@ export function DashboardShell({ initialForecast, initialMarine }: DashboardShel
         hours: pt.hours,
       });
     }
+    if (hireswForecast && hireswForecast.hours.length > 0) {
+      result.push({
+        model: "hiresw",
+        label: MODEL_OVERLAY_LABELS["hiresw"],
+        color: MODEL_OVERLAY_COLORS["hiresw"],
+        hours: hireswForecast.hours.map((h) => ({
+          time: h.time,
+          windSpeedKn: h.windSpeedKn,
+          windDirectionDeg: h.windDirectionDeg,
+          windGustKn: 0,
+        })),
+      });
+    }
     return result;
-  }, [showAllModels, allModelForecasts, model, selectedPointId, selectedPoint]);
+  }, [showAllModels, allModelForecasts, model, selectedPointId, selectedPoint, hireswForecast]);
+
+  const nhcBands = useMemo<NhcWindBand[] | undefined>(() => {
+    if (!showNhcOffshore || !nhcOffshore || !selectedPoint) return undefined;
+    const hrs = selectedPoint.hours;
+    if (hrs.length === 0) return undefined;
+    const chartStart = hrs[0].time;
+    const chartEnd = hrs[hrs.length - 1].time;
+    return nhcOffshore.periods
+      .filter(
+        (p) =>
+          p.windSpeedMinKn != null &&
+          p.windSpeedMaxKn != null &&
+          p.endTime > chartStart &&
+          p.startTime <= chartEnd,
+      )
+      .map((p) => ({
+        label: p.label,
+        startTime: p.startTime,
+        endTime: p.endTime,
+        windMinKn: p.windSpeedMinKn!,
+        windMaxKn: p.windSpeedMaxKn!,
+        dirStr: p.windDirStr ?? "",
+      }));
+  }, [showNhcOffshore, nhcOffshore, selectedPoint]);
 
   return (
     <main
@@ -170,7 +264,7 @@ export function DashboardShell({ initialForecast, initialMarine }: DashboardShel
 
         {/* ── Top bar ── */}
         <header
-          className="flex flex-wrap items-center justify-between gap-3 rounded-2xl px-4 py-3 backdrop-blur"
+          className="flex flex-wrap items-center justify-between gap-3 rounded-xl px-4 py-3 backdrop-blur"
           style={{
             background: "var(--bg-header)",
             border: "1px solid var(--border-subtle)",
@@ -194,7 +288,7 @@ export function DashboardShell({ initialForecast, initialMarine }: DashboardShel
           <div className="flex flex-wrap items-center gap-2">
             {/* Model picker */}
             <div
-              className="flex overflow-hidden rounded-lg text-xs"
+              className="flex overflow-hidden rounded-md text-xs"
               style={{ border: "1px solid var(--border-card)" }}
             >
               {MODELS.map((m) => (
@@ -219,7 +313,7 @@ export function DashboardShell({ initialForecast, initialMarine }: DashboardShel
 
             {/* Window picker */}
             <div
-              className="flex overflow-hidden rounded-lg text-xs"
+              className="flex overflow-hidden rounded-md text-xs"
               style={{ border: "1px solid var(--border-card)" }}
             >
               {FORECAST_WINDOWS.map((w) => (
@@ -240,7 +334,7 @@ export function DashboardShell({ initialForecast, initialMarine }: DashboardShel
               ))}
             </div>
 
-            {/* Freshness */}
+            {/* Freshness + Refresh */}
             <span
               className="rounded-full px-2.5 py-1 text-[10px]"
               style={{
@@ -250,6 +344,30 @@ export function DashboardShell({ initialForecast, initialMarine }: DashboardShel
             >
               {loading ? "loading\u2026" : freshness}
             </span>
+
+            <button
+              onClick={refreshAll}
+              disabled={loading}
+              className="rounded-full p-1.5 transition-colors hover:opacity-80 disabled:opacity-40"
+              style={{
+                border: "1px solid var(--border-card)",
+                color: "var(--text-muted)",
+              }}
+              title="Refresh all data"
+            >
+              <svg
+                className={`h-3.5 w-3.5 ${loading ? "animate-spin" : ""}`}
+                viewBox="0 0 16 16"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+                strokeLinejoin="round"
+              >
+                <path d="M1.5 8a6.5 6.5 0 0 1 11.25-4.5M14.5 8a6.5 6.5 0 0 1-11.25 4.5" />
+                <path d="M13.5 1v3.5H10M2.5 15v-3.5H6" />
+              </svg>
+            </button>
 
             {/* Ensemble confidence */}
             {ensemble && <ConfidenceBadge score={ensemble.agreementScore} />}
@@ -262,7 +380,7 @@ export function DashboardShell({ initialForecast, initialMarine }: DashboardShel
         {/* ── Loading overlay ── */}
         {loading && (
           <div
-            className="flex items-center gap-2 rounded-xl px-4 py-2 text-xs"
+            className="flex items-center gap-2 rounded-lg px-4 py-2 text-xs"
             style={{
               background: "var(--accent-fill)",
               border: "1px solid var(--accent-border)",
@@ -280,7 +398,7 @@ export function DashboardShell({ initialForecast, initialMarine }: DashboardShel
         {/* ── Error banner ── */}
         {error && !loading && (
           <div
-            className="rounded-xl px-4 py-2.5 text-xs"
+            className="rounded-lg px-4 py-2.5 text-xs"
             style={{
               background: "var(--badge-high-bg)",
               border: "1px solid var(--badge-high-border)",
@@ -291,15 +409,19 @@ export function DashboardShell({ initialForecast, initialMarine }: DashboardShel
           </div>
         )}
 
+        <ConditionsWarningBanner conditions={conditions} />
+
+        <ConditionsSummaryCard forecast={forecast} marine={marine} />
+
         {/* ── Race window summary ── */}
-        <RaceWindowCard summary={summary} />
+        <RaceWindowCard summary={summary} model={model} />
 
         {/* ── Wind chart (full-width, toggleable) ── */}
         {selectedPoint && (
           <div>
             <div className="mb-3 flex items-center gap-2">
               <div
-                className="flex overflow-hidden rounded-lg text-xs"
+                className="flex overflow-hidden rounded-md text-xs"
                 style={{ border: "1px solid var(--border-card)" }}
               >
                 <button
@@ -340,7 +462,7 @@ export function DashboardShell({ initialForecast, initialMarine }: DashboardShel
 
               <button
                 onClick={() => setShowAllModels(!showAllModels)}
-                className="ml-auto flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition-colors"
+                className="ml-auto flex items-center gap-1.5 rounded-md px-3 py-1.5 text-xs transition-colors"
                 style={{
                   background: showAllModels
                     ? "var(--accent-fill)"
@@ -362,37 +484,70 @@ export function DashboardShell({ initialForecast, initialMarine }: DashboardShel
                 />
                 All Models
               </button>
+
+              <button
+                onClick={() => setShowNhcOffshore(!showNhcOffshore)}
+                className="flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs transition-colors"
+                style={{
+                  background: showNhcOffshore
+                    ? "rgba(219,39,119,0.10)"
+                    : "transparent",
+                  border: `1px solid ${showNhcOffshore ? "rgba(219,39,119,0.25)" : "var(--border-card)"}`,
+                  color: showNhcOffshore
+                    ? "#db2777"
+                    : "var(--text-muted)",
+                  fontWeight: showNhcOffshore ? 600 : 400,
+                }}
+              >
+                <span
+                  className="inline-block h-1.5 w-1.5 rounded-full transition-colors"
+                  style={{
+                    background: showNhcOffshore
+                      ? "#db2777"
+                      : "var(--text-faint)",
+                  }}
+                />
+                NHC Offshore
+              </button>
             </div>
             {windChartTab === "speed" ? (
               <WindTimelineChart
                 hours={selectedPoint.hours}
                 pointName={selectedPoint.point.name}
                 overlays={overlays}
+                model={model}
+                nhcBands={nhcBands}
               />
             ) : (
               <WindShiftChart
                 hours={selectedPoint.hours}
                 pointName={selectedPoint.point.name}
                 overlays={overlays}
+                model={model}
               />
             )}
           </div>
         )}
 
+        <RaceTableCard forecast={forecast} ensemble={ensemble} />
+
         {/* ── Ensemble charts (full width) ── */}
-        <EnsembleFanChart />
+        <EnsembleFanChart refreshKey={refreshKey} />
         {ensemble && ensemble.hours.length > 0 && (
           <EnsembleSpreadChart hours={ensemble.hours} generatedAt={ensemble.generatedAt} />
         )}
 
         {/* ── Point grid ── */}
         <section>
-          <p
-            className="mb-3 text-xs font-semibold uppercase tracking-[0.2em]"
-            style={{ color: "var(--text-faint)" }}
-          >
-            Sector snapshots &mdash; click to chart
-          </p>
+          <div className="mb-3 flex items-center gap-3">
+            <p
+              className="text-xs font-semibold uppercase tracking-[0.2em]"
+              style={{ color: "var(--text-faint)" }}
+            >
+              Sector snapshots &mdash; click to chart
+            </p>
+            <SourceBadge model={model} />
+          </div>
           <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
             {forecast.points.map(({ point, hours }) => {
               if (hours.length === 0) return null;
@@ -412,7 +567,7 @@ export function DashboardShell({ initialForecast, initialMarine }: DashboardShel
                 <button
                   key={point.id}
                   onClick={() => setSelectedPointId(point.id)}
-                  className="rounded-2xl p-4 text-left transition-all"
+                  className="rounded-xl p-4 text-left transition-all"
                   style={{
                     background: isSelected
                       ? "var(--accent-fill)"
@@ -464,20 +619,25 @@ export function DashboardShell({ initialForecast, initialMarine }: DashboardShel
         {/* ── Animated wind map ── */}
         <WindMapCard window={window} forecastPoints={forecast.points} />
 
+        <OutlookCard forecast={forecast} />
+
         {/* ── Live observations + tides ── */}
         <div className="grid gap-5 lg:grid-cols-2">
           <ObservationsCard
             modelWindKn={selectedPoint?.hours[0]?.windSpeedKn}
             modelWindDir={selectedPoint?.hours[0]?.windDirectionDeg}
+            refreshKey={refreshKey}
           />
-          <TidalCard />
+          <TidalCard refreshKey={refreshKey} />
         </div>
 
         {/* ── Marine ── */}
         <MarineStateCard marine={marine} />
 
-        {/* ── HIRESW 5km Caribbean (HRRR_CAR equivalent) ── */}
-        <HireswCard />
+        {/* ── NOAA Surface Analysis + NHC Offshore Forecast ── */}
+        <SurfaceAnalysisCard />
+
+        <SatelliteCard />
 
         {/* ── Briefing ── */}
         <BriefGeneratorCard forecast={forecast} marine={marine} ensemble={ensemble} />

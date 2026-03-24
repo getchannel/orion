@@ -12,7 +12,7 @@ export function RunDeltaCard({ delta }: RunDeltaCardProps) {
   if (!delta) {
     return (
       <section
-        className="rounded-3xl p-5 backdrop-blur"
+        className="rounded-2xl p-5 backdrop-blur"
         style={{
           background: "var(--bg-surface)",
           border: "1px solid var(--border-card)",
@@ -38,7 +38,7 @@ export function RunDeltaCard({ delta }: RunDeltaCardProps) {
 
   return (
     <section
-      className="rounded-3xl p-5 backdrop-blur"
+      className="rounded-2xl p-5 backdrop-blur"
       style={{
         background: "var(--bg-surface)",
         border: "1px solid var(--border-card)",
@@ -61,7 +61,7 @@ export function RunDeltaCard({ delta }: RunDeltaCardProps) {
           </p>
         </div>
         <div
-          className="rounded-xl px-3 py-1.5 text-[10px]"
+          className="rounded-lg px-3 py-1.5 text-[10px]"
           style={{
             background: "var(--bg-inner)",
             border: "1px solid var(--border-inner)",

@@ -18,8 +18,12 @@ import type { ForecastWindow } from "@/lib/types/forecast";
 
 const NOMADS_FILTER = "https://nomads.ncep.noaa.gov/cgi-bin/filter_hirespr.pl";
 
-/** St. Barths subregion — tight bounding box to keep downloads small (~2KB/file) */
-const SUBREGION = { left: -63.5, right: -62.0, top: 18.5, bottom: 17.0 };
+/**
+ * St. Barths subregion — tight bounding box to keep downloads small (~2KB/file).
+ * HIRESW ARW uses 0-360 longitude convention (lo1≈283°), so coordinates must
+ * use 0-360 here or the NOMADS filter returns 0 bytes.
+ */
+const SUBREGION = { left: 296.5, right: 298.0, top: 18.5, bottom: 17.0 };
 
 export type HireswHour = {
   time: string;
@@ -49,8 +53,13 @@ export async function getHireswForecast(
     throw new Error("No HIRESW run found on NOMADS");
   }
 
-  const maxHour = window === "next6h" ? 6 : window === "today" ? 24 : 36;
-  const fcstHours = Array.from({ length: Math.min(maxHour + 1, 37) }, (_, i) => i);
+  // HIRESW runs to 60 hours; use the full range for longer windows
+  const maxHour =
+    window === "next6h" ? 6 :
+    window === "today" ? 24 :
+    window === "tomorrow" ? 48 :
+    60; // regatta / 7d — full HIRESW range
+  const fcstHours = Array.from({ length: maxHour + 1 }, (_, i) => i);
 
   const results = await throttledFetch(
     fcstHours,
@@ -173,7 +182,8 @@ function buildFilterUrl(
   headOnly: boolean,
 ): string {
   const url = new URL(NOMADS_FILTER);
-  url.searchParams.set("dir", `%2Fhiresw.${dateStr}`);
+  // Pass literal "/" so URLSearchParams encodes it to "%2F" (not double-encoded "%252F")
+  url.searchParams.set("dir", `/hiresw.${dateStr}`);
   url.searchParams.set("file", filename);
 
   if (!headOnly) {
@@ -258,9 +268,10 @@ export function parseGrib2WindAtPoint(
   if (!isFinite(u) || !isFinite(v)) return null;
 
   const speedMs = Math.sqrt(u * u + v * v);
-  // Meteorological convention: direction wind is coming FROM
-  const dirMath = Math.atan2(u, v) * (180 / Math.PI);
-  const dirDeg = ((dirMath + 360) % 360);
+  // Meteorological convention: direction wind is coming FROM.
+  // atan2(u,v) gives the heading the wind is blowing *toward* (clockwise from N).
+  // Adding 180° converts to the direction it is coming *from*.
+  const dirDeg = ((Math.atan2(u, v) * (180 / Math.PI) + 180) + 360) % 360;
 
   return { speedMs, dirDeg };
 }
@@ -374,11 +385,19 @@ function parseSection5(buf: Buffer, pos: number): DataRep | null {
   if (tmpl !== 0) return null;
 
   const refValue = buf.readFloatBE(pos + 11);
-  const binaryScale = buf.readInt16BE(pos + 15);
-  const decimalScale = buf.readInt16BE(pos + 17);
+  // GRIB2 scale factors use sign-magnitude encoding (bit 15 = sign, bits 0-14 = magnitude),
+  // NOT two's complement. readInt16BE would misread e.g. 0x8004 as -32764 instead of -4.
+  const binaryScale = readGrib2SignMag16(buf, pos + 15);
+  const decimalScale = readGrib2SignMag16(buf, pos + 17);
   const nbits = buf[pos + 19];
 
   return { refValue, binaryScale, decimalScale, nbits };
+}
+
+/** GRIB2 signed 16-bit: bit 15 = sign flag, bits 0-14 = unsigned magnitude. */
+function readGrib2SignMag16(buf: Buffer, offset: number): number {
+  const raw = buf.readUInt16BE(offset);
+  return (raw & 0x8000) ? -(raw & 0x7fff) : (raw & 0x7fff);
 }
 
 function parseSection7(

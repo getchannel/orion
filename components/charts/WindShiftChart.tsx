@@ -10,15 +10,17 @@ import {
   Tooltip,
   ReferenceLine,
 } from "recharts";
-import type { AtmosphericHour, ModelOverlay } from "@/lib/types/forecast";
+import type { AtmosphericHour, ModelOverlay, ForecastModel } from "@/lib/types/forecast";
 import { circularMeanDeg, angleDelta, toCompass16 } from "@/lib/utils/wind";
 import { useChartColors } from "@/lib/hooks/useChartColors";
 import { chartLabel, spansMultipleDays, formatDateRange } from "@/lib/utils/time";
+import { SourceBadge } from "@/components/dashboard/SourceBadge";
 
 type WindShiftChartProps = {
   hours: AtmosphericHour[];
   pointName: string;
   overlays?: ModelOverlay[];
+  model?: ForecastModel;
 };
 
 type ShiftRow = {
@@ -29,7 +31,7 @@ type ShiftRow = {
   speedKn: number;
 };
 
-export function WindShiftChart({ hours, pointName, overlays }: WindShiftChartProps) {
+export function WindShiftChart({ hours, pointName, overlays, model }: WindShiftChartProps) {
   const cc = useChartColors();
 
   const cardStyle = {
@@ -41,7 +43,7 @@ export function WindShiftChart({ hours, pointName, overlays }: WindShiftChartPro
   if (hours.length < 3) {
     return (
       <div
-        className="flex h-56 items-center justify-center rounded-2xl text-sm"
+        className="flex h-56 items-center justify-center rounded-xl text-sm"
         style={{ ...cardStyle, color: "var(--text-muted)" }}
       >
         Insufficient data for shift analysis.
@@ -92,7 +94,7 @@ export function WindShiftChart({ hours, pointName, overlays }: WindShiftChartPro
   const tickInterval = hours.length > 72 ? 11 : hours.length > 36 ? 5 : 2;
 
   return (
-    <section className="rounded-3xl p-5 backdrop-blur" style={cardStyle}>
+    <section className="rounded-2xl p-5 backdrop-blur" style={cardStyle}>
       <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <p
@@ -108,6 +110,16 @@ export function WindShiftChart({ hours, pointName, overlays }: WindShiftChartPro
             <p className="mt-0.5 text-[11px]" style={{ color: "var(--text-faint)" }}>
               {dateRange}
             </p>
+          )}
+          {model && !overlays?.length && (
+            <div className="mt-1">
+              <SourceBadge model={model} />
+            </div>
+          )}
+          {overlays && overlays.length > 0 && (
+            <div className="mt-1">
+              <SourceBadge label="Open-Meteo Multi-Model" />
+            </div>
           )}
         </div>
         <div
@@ -317,7 +329,7 @@ function ShiftTooltip({
   const isVeer = row.deviation >= 0;
   return (
     <div
-      className="rounded-xl px-3 py-2 text-xs shadow-lg backdrop-blur"
+      className="rounded-lg px-3 py-2 text-xs shadow-lg backdrop-blur"
       style={{
         background: colors.tooltipBg,
         border: `1px solid ${colors.tooltipBorder}`,

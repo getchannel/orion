@@ -69,7 +69,7 @@ function makeArrowIcon(
         color:${color};
         background:${badgeBg};
         padding:1px 4px;
-        border-radius:4px;
+        border-radius:3px;
         white-space:nowrap;
         border: 1px solid ${badgeBorder};
       ">${Math.round(windSpeedKn)} kn</span>
@@ -177,7 +177,7 @@ export default function IslandRingMap({
           >
             <Popup>
               <div
-                className="min-w-[140px] rounded-lg p-2"
+                className="min-w-[140px] rounded-md p-2"
                 style={{
                   background: "var(--bg-elevated)",
                   color: "var(--text-heading)",
